@@ -1,0 +1,15 @@
+{
+    "name": "@NAME@",
+    "namespace": "@NAMESPACE@",
+    "version_number": "0.1.0",
+    "description": "@NAME@ for Dome Keeper.",
+    "website_url": "",
+    "dependencies": [],
+    "extra": {
+        "godot": {
+            "authors": ["@NAMESPACE@"],
+            "compatible_mod_loader_version": ["7.0.1"],
+            "compatible_game_version": ["5.0.9"]
+        }
+    }
+}

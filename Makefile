@@ -1,0 +1,52 @@
+.DEFAULT_GOAL := help
+TOOLS := $(dir $(lastword $(MAKEFILE_LIST)))tools
+
+ifeq ($(OS),Windows_NT)
+PYTHON ?= python
+else
+PYTHON ?= python3
+endif
+
+COUNT ?= 2
+SMOKE ?= local
+export MOD GAME_PROJECT GAME_PCK COUNT SMOKE STEAM_LOGIN CHANGE_NOTE NAMESPACE
+
+.PHONY: help setup template test package sync preview online smoke prepare publish
+
+help:
+	@echo Select a checkout with MOD=DomeKeeper-Tethered. A sole mod is selected automatically.
+	@echo make setup    - Update the tools and prepare an imported game project from the Steam installation
+	@echo make template MOD=DomeKeeper-newmod - Create an independent mod repository
+	@echo make test     - Run standalone tests for the selected mod
+	@echo make package  - Build the versioned ZIP in the selected dist/ folder
+	@echo make sync     - Copy mod sources into GAME_PROJECT
+	@echo make preview  - Play a local split-screen Relic Hunt with COUNT=2, 3, or 4
+	@echo make online   - Launch the selected mod through Steam
+	@echo make smoke    - Run the selected game test with SMOKE=local or another scenario
+	@echo make prepare  - Assemble the Steam Workshop upload locally
+	@echo make publish  - Upload with STEAM_LOGIN and optional CHANGE_NOTE
+
+setup:
+	$(PYTHON) "$(TOOLS)/toolchain.py"
+	$(PYTHON) "$(TOOLS)/recovery.py"
+
+template:
+	$(PYTHON) "$(TOOLS)/template.py"
+
+test:
+	$(PYTHON) "$(TOOLS)/test.py"
+
+package sync:
+	$(PYTHON) "$(TOOLS)/mod.py" $@
+
+preview: package
+	$(PYTHON) "$(TOOLS)/smoke.py" preview
+
+online:
+	$(PYTHON) "$(TOOLS)/online.py"
+
+smoke: package
+	$(PYTHON) "$(TOOLS)/smoke.py"
+
+prepare publish:
+	$(PYTHON) "$(TOOLS)/release.py" $@

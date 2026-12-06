@@ -1,0 +1,11 @@
+"workshopitem"
+{
+    "appid"           "1637320"
+    "publishedfileid" "0"
+    "title"           "@NAME@"
+    "description"     "@NAME@ for Dome Keeper."
+    "visibility"      "2"
+    "contentfolder"   "@CONTENT@"
+    "previewfile"     "@PREVIEW@"
+    "changenote"      "@CHANGE_NOTE@"
+}

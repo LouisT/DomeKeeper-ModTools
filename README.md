@@ -1,0 +1,65 @@
+# Dome Keeper mod tools
+
+Use one editor installation and recovered game project to develop independent Dome Keeper mods. Each checkout lives in `mods/<folder>/` and owns its source, tests, Workshop listing, release builds and Git history. The tooling repository ignores `mods/`.
+
+## Get started
+
+Use Git, Python 3.9+ and GNU Make. On Windows, use native Windows Python. Run commands from the tooling root.
+
+```sh
+make setup
+make template MOD=DomeKeeper-newmod
+make test MOD=DomeKeeper-newmod
+make prepare MOD=DomeKeeper-newmod
+```
+
+`make setup` checks GitHub for the latest stable Dome Keeper Godot editor and GDRETools for your OS on every run. It verifies tool downloads against GitHub’s SHA-256 digests and caches the tools in `.local/tools/`. To install just the tools, run `python3 tools/toolchain.py`.
+
+Install a mod-enabled build of Dome Keeper in Steam before the first setup. Setup finds the game package in your Steam libraries, recovers it into `.local/game-project/`, and imports it with the custom editor. Preview, smoke and sync use that directory automatically. Later setup runs reuse the imported project. [Dome Keeper recovery guide](https://github.com/DomeKeeperMods/Docs/wiki/Getting-Started)
+
+If Steam discovery misses your installation, run `make setup GAME_PCK="/path/to/Dome Keeper.pck"`. To use a different recovery, set `GAME_PROJECT` to its absolute path for setup and subsequent commands. An empty external destination creates a fresh recovery. An existing recovered project can be imported in place.
+
+To bring an existing mod into a fresh tooling checkout, clone it under `mods/`. For example, clone Tethered with `git clone https://github.com/LouisT/DomeKeeper-Tethered.git mods/DomeKeeper-Tethered`. Run Git commands for a mod inside its folder, or use `git -C mods/DomeKeeper-Tethered status`.
+
+## Select and run a mod
+
+`MOD` is the checkout folder name. The loader ID and ZIP name come from the selected mod's manifest. With one installed mod you can omit `MOD`. With several, pass it explicitly or set it in your environment. Inside a generated mod or the migrated Tethered checkout, the local Makefile selects that mod automatically.
+
+| Command from the tooling root | Result |
+| --- | --- |
+| `make setup` | Update the tools and prepare an imported game project on macOS, Windows x86-64 or Linux x86-64. |
+| `make template MOD=DomeKeeper-newmod` | Initialize a new mod repository with a working entry point, manifest, tests, Workshop listing and preview image. |
+| `make test MOD=DomeKeeper-Tethered` | Run the mod's `tests/core.gd` in a disposable Godot project. |
+| `make package MOD=DomeKeeper-Tethered` | Write the versioned ZIP in the mod's `dist/` directory. |
+| `make sync MOD=DomeKeeper-Tethered` | Copy the selected mod's source to `GAME_PROJECT/mods-unpacked/<namespace>-<name>/`. |
+| `make preview MOD=DomeKeeper-Tethered COUNT=2` | Launch a local split-screen Relic Hunt. Choose 2, 3 or 4 keepers. |
+| `make smoke MOD=DomeKeeper-Tethered SMOKE=rejoin` | Run a packaged game test. The default is `local`. Each mod supplies its own scenarios. |
+| `make online MOD=DomeKeeper-Tethered` | Build a ZIP to share and launch the installed game through Steam. |
+| `make prepare MOD=DomeKeeper-Tethered` | Stage the ZIP, preview and upload VDF in the mod's `dist/workshop/`. |
+| `make publish MOD=DomeKeeper-Tethered STEAM_LOGIN=your_login` | Upload the selected listing with SteamCMD. Set `CHANGE_NOTE` for a custom release note. |
+
+When changing the shared tools, run `python3 -m unittest discover -s tests` at the tooling root to check template creation and multi-mod packaging, sync and Workshop staging.
+
+## Develop a new mod
+
+`make template MOD=DomeKeeper-newmod` creates `mods/DomeKeeper-newmod/` with the loader ID `DomeKeeper-newmod`. Use `NAMESPACE=YourName` to set the author namespace at creation. Edit the manifest to set the author, project URL and version before releasing.
+
+```text
+mods/DomeKeeper-newmod/
+├── .git/
+├── Makefile
+├── README.md
+├── src/
+│   ├── manifest.json
+│   └── mod_main.gd
+├── tests/
+│   ├── core.gd
+│   └── local_smoke.gd
+└── workshop/
+    ├── item.vdf
+    └── preview.png
+```
+
+Place runtime scripts, scenes and assets in `src/`. The standalone suite runs with `tests/` mounted beside those resources, so a test can preload `../mod_main.gd`. Add `tests/<scenario>_smoke.gd` to register another `SMOKE=<scenario>` probe. The game autoloads it for that run. A successful probe prints `MOD_TEST PASS <detail>` and exits with code 0. A failing probe can print `MOD_TEST FAIL <detail>` and exit with code 1.
+
+Replace the 512 × 512 Workshop preview and edit the title, description and visibility in `workshop/item.vdf`. New templates start with a private listing and item ID 0. Inspect `make prepare` output before using `make publish`. Install SteamCMD or set `STEAMCMD` to its executable and enter credentials at its prompt. Commit the item ID saved to the mod's VDF after the first upload so later releases update the same item.

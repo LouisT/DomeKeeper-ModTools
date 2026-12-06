@@ -1,0 +1,7 @@
+.godot/
+*.gd.uid
+.DS_Store
+__pycache__/
+dist/
+.local/
+*.pck
