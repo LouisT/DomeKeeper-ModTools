@@ -9,7 +9,7 @@ endif
 
 COUNT ?= 2
 SMOKE ?= local
-export MOD GAME_PROJECT GAME_PCK COUNT SMOKE STEAM_LOGIN CHANGE_NOTE NAMESPACE
+export MOD GAME_PROJECT GAME_PCK COUNT SMOKE MOD_ARGS STEAM_LOGIN CHANGE_NOTE NAMESPACE
 
 .PHONY: help setup template test package sync preview online smoke prepare publish
 

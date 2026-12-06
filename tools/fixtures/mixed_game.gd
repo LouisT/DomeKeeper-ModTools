@@ -60,6 +60,12 @@ func startGameInMode(_mode: Const.ENTER_PLAY_MODE, _custom: bool, settings: Dome
 		member.keeper_id = Utils.encode_tech_id(keeper.keeperId)
 		loadout.keepers.append(keeper)
 	Lobby.send_lobby_update()
+	configure_loadout(loadout)
 	var start := LevelStartData.new()
 	start.loadout = loadout
 	StageManager.startStage("stages/landing/landing", [start])
+
+
+# Optional hook for a mod-owned roster fixture; default behavior is unchanged.
+func configure_loadout(_loadout: Loadout) -> void:
+	pass

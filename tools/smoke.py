@@ -5,6 +5,7 @@ import os
 from pathlib import Path
 import re
 import runpy
+import shlex
 import shutil
 import subprocess
 import sys
@@ -58,7 +59,7 @@ def main():
     parser.add_argument("--map", choices=["small", "medium", "large", "huge"])
     options_path = tests / "smoke_options.py"
     options = runpy.run_path(str(options_path)) if options_path.is_file() else {}
-    if options:
+    if "add_arguments" in options:
         options["add_arguments"](parser)
     markers = tuple(label + " " for label in options.get("RESULT_MARKERS", ("MOD_TEST",)))
     success = tuple(marker + "PASS " for marker in markers)
@@ -66,7 +67,12 @@ def main():
     argv = sys.argv[1:] or [os.environ.get("SMOKE", "local")]
     if argv == ["preview"]:
         argv += ["--players", os.environ.get("COUNT", "2")]
-    args = parser.parse_args(argv)
+    # Pass a list to argparse, never interpolate mod flags into a shell recipe.
+    try:
+        mod_args = shlex.split(os.environ.get("MOD_ARGS", ""))
+    except ValueError as error:
+        parser.error(f"invalid MOD_ARGS: {error}")
+    args = parser.parse_args([*argv, *mod_args])
     interactive = args.test == "preview"
     if interactive and args.players > 4:
         parser.error("Local split-screen preview supports 2, 3, or 4 players.")
@@ -82,7 +88,9 @@ def main():
         parser.error("Use preview or lan for more than two players.")
     if args.map and (args.test != "lan" or args.players < 3):
         parser.error("The map override requires the LAN fixture with at least three players.")
-    extra_args = options["game_arguments"](parser, args) if options else []
+    extra_args = options["game_arguments"](parser, args) if "game_arguments" in options else []
+    mixed_game = (args.players > 2 or (keeper_ids and args.test == "lan")
+                  or args.test in options.get("MIXED_GAME_SCENARIOS", ()))
     try:
         project = recovery_path(args.project)
     except ValueError as error:
@@ -105,16 +113,21 @@ def main():
         mods = temp / "mods"
         mods.mkdir()
         shutil.copy2(archive, mods)
-        # Use the editor's local platform for preview and
-        # loopback LAN by removing the Steam feature temporarily
-        if args.test in ("lan", "preview"):
+        # Use the editor's local platform for previews and isolated fixtures.
+        if args.test in ("lan", "preview") or mixed_game:
             project_file = project / "project.godot"
             features = re.search(r'^_custom_features\s*=\s*"([^"]*)"', project_file.read_text(), re.M)
             if features and "steam" in features[1].split(","):
                 kept = [name for name in features[1].split(",") if name != "steam"]
                 replace_settings(project_file, {"_custom_features": '"' + ",".join(kept) + '"'}, stack)
-        if not interactive:
-            shutil.copy2(probes[args.test], temp / "probe.gd")
+        preview_setup = tests / "preview.gd"
+        autoload = None
+        if interactive and preview_setup.is_file():
+            autoload = ("ModPreviewSetup", preview_setup)
+        elif not interactive:
+            autoload = ("ModSmoke", probes[args.test])
+        if autoload:
+            shutil.copy2(autoload[1], temp / "probe.gd")
         # Restore the user's exact override file or remove it on exit if this run created it
         override = project / "override.cfg"
         previous = override.read_bytes() if override.exists() else None
@@ -125,25 +138,32 @@ def main():
         scene = 'run/main_scene="res://game/Game.tscn"\n' if interactive else ""
         # Load the mixed-roster scene
         # when the game needs additional devices or explicit LAN keeper classes
-        if args.players > 2 or (keeper_ids and args.test == "lan"):
+        if mixed_game:
             for name in ["mixed_game.gd", "mixed_game.tscn"]:
                 shutil.copy2(WORKSPACE / "tools/fixtures" / name, temp / name)
             scene = f'run/main_scene="res://{temp.name}/mixed_game.tscn"\n'
+            fixture = tests / "roster_fixture"
+            if (fixture / "main.tscn").is_file():
+                shutil.copytree(fixture, temp / fixture.name)
+                scene = f'run/main_scene="res://{temp.name}/{fixture.name}/main.tscn"\n'
         # Give the native save test its own profile
         # so it can use slot nine without touching player saves
         with override.open("a") as config:
             profile = options.get("PREVIEW_PROFILE", f"{MOD_ID} Preview") if interactive else f"{MOD_ID} Test {temp.name}"
             config.write(f'\n[application]\nconfig/name="{profile}"\n')
             config.write('config/use_custom_user_dir=false\n' + scene)
-            if not interactive:
-                config.write(f'\n[autoload]\nModSmoke="*res://{temp.name}/probe.gd"\n')
-        replace_settings(project / "addons/dome_editor_ext/dome_editor_conf.tres", {
+            if autoload:
+                config.write(f'\n[autoload]\n{autoload[0]}="*res://{temp.name}/probe.gd"\n')
+        editor_settings = {
             "custom_play_pressed": "true", "play_mode": {"title": 1, "lobby": 2}.get(args.test, 0), "game_mode": 0,
             "nmb_of_players": 0 if args.test == "solo" else 1,
             "multiplayer_mode": {"lan": 2, "solo": 0}.get(args.test, 1),
             "p1_keeper": f'"{keeper_ids[0]}"' if keeper_ids else '"keeper1"',
             "p2_keeper": f'"{keeper_ids[1]}"' if keeper_ids else '"keeper1"',
-        }, stack)
+        }
+        if interactive:
+            editor_settings.update(options.get("PREVIEW_EDITOR_SETTINGS", {}))
+        replace_settings(project / "addons/dome_editor_ext/dome_editor_conf.tres", editor_settings, stack)
         # Load only the staged mod archive so the test exercises what Workshop subscribers receive
         replace_settings(project / "addons/mod_loader/options/profiles/current.tres", {
             "enable_mods": "true", "load_from_unpacked": "false", "load_from_local": "true",
@@ -152,7 +172,7 @@ def main():
         display = ["--windowed", "--resolution", "960x540"] if interactive or args.rendered else ["--headless"]
         common = [editor_command(), *display, "--path", str(project),
                   f"--mods-path={mods}", f"--dk-mod-id={MOD_ID}", "--max-fps", "90", *extra_args]
-        if args.players > 2:
+        if mixed_game:
             common.append(f"--dk-players={args.players}")
         if keeper_ids:
             common.append("--dk-keepers=" + ",".join(keeper_ids))

@@ -29,7 +29,7 @@ class WorkspaceTests(unittest.TestCase):
     def make(self, *args, directory=None, success=True):
         env = os.environ.copy()
         # Clear inherited Make and mod settings so each invocation selects its own target
-        for key in ("MOD", "NAMESPACE", "MAKEFLAGS", "GAME_PROJECT", "CHANGE_NOTE"):
+        for key in ("MOD", "NAMESPACE", "MAKEFLAGS", "GAME_PROJECT", "CHANGE_NOTE", "MOD_ARGS", "COUNT", "SMOKE", "FIXTURE_NOTE"):
             env.pop(key, None)
         result = subprocess.run(["make", *args], cwd=directory or self.workspace, env=env,
                                 text=True, stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
@@ -98,6 +98,29 @@ class WorkspaceTests(unittest.TestCase):
         unpacked = recovery / "mods-unpacked"
         self.assertEqual([p.name for p in unpacked.iterdir()], ["OtherAuthor-second"])
         self.assertEqual((unpacked / "OtherAuthor-second/content.txt").read_text(), "second mod asset")
+
+
+    def test_preview_and_smoke_forward_mod_arguments_without_tooling_knowing_their_names(self):
+        self.make("template", "MOD=DomeKeeper-options")
+        options = self.mods / "DomeKeeper-options/tests/smoke_options.py"
+        options.write_text(r"""import os
+
+def add_arguments(parser):
+    parser.add_argument("--caption")
+
+def game_arguments(parser, args):
+    note = os.environ.get("FIXTURE_NOTE", "")
+    parser.exit(0, f"probe: {args.test} | {args.players} | {note} | {args.caption}\n")
+""")
+        preview = self.make("preview", "MOD=DomeKeeper-options", "COUNT=3", "--",
+                            "FIXTURE_NOTE=custom value", "MOD_ARGS=--caption 'two words'")
+        self.assertIn("probe: preview | 3 | custom value | two words", preview)
+        smoke = self.make("smoke", "MOD=DomeKeeper-options", "--",
+                          "FIXTURE_NOTE=another value", "MOD_ARGS=--caption 'local run'")
+        self.assertIn("probe: local | 2 | another value | local run", smoke)
+        invalid = self.make("preview", "MOD=DomeKeeper-options",
+                            "MOD_ARGS=--caption 'unclosed", success=False)
+        self.assertIn("invalid MOD_ARGS", invalid)
 
 
 if __name__ == "__main__":
