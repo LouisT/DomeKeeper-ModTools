@@ -45,6 +45,7 @@ class WorkspaceTests(unittest.TestCase):
         self.assertEqual(Path(repo.strip()).resolve(), mod.resolve())
         manifest = json.loads((mod / "src/manifest.json").read_text())
         self.assertEqual((manifest["namespace"], manifest["name"]), ("ModAuthor", "newmod"))
+        self.assertEqual(manifest["extra"]["godot"]["tags"], ["v5"])
         # Use an edited listing to detect accidental replacement on a second template run
         (mod / "workshop/item.vdf").write_text("my edited listing")
         self.make("template", "MOD=DomeKeeper-newmod", success=False)
@@ -82,6 +83,8 @@ class WorkspaceTests(unittest.TestCase):
             # Check the complete set of loader paths so extra files also fail the test
             self.assertEqual(set(archive.namelist()), {prefix + name for name in
                              ("content.txt", "manifest.json", "mod_main.gd")})
+            manifest = json.loads(archive.read(prefix + "manifest.json"))
+            self.assertEqual(manifest["extra"]["godot"]["tags"], ["v5"])
             self.assertEqual(archive.read(prefix + "content.txt"), b"second mod asset")
         self.assertTrue((second / "dist" / zip_name).is_file())
         self.assertIn("Second mod release", (workshop / "item.vdf").read_text())

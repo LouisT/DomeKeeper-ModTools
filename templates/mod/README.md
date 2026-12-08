@@ -21,3 +21,5 @@ make prepare MOD=@FOLDER@
 Add standalone checks to `tests/core.gd` and game scenarios to `tests/<scenario>_smoke.gd`. Preview and smoke use the game project that `make setup` recovers from your Steam installation and imports into the tooling root’s `.local/game-project/`. Use `GAME_PCK` at setup to specify a game package or set `GAME_PROJECT` to use an external recovery.
 
 Before publishing, update the listing in `workshop/item.vdf` and replace the 512 × 512 placeholder in `workshop/preview.png`. The starter listing is private. Inspect the staged files in `dist/workshop/`, then run `make publish MOD=@FOLDER@ STEAM_LOGIN=YOUR_STEAM_LOGIN`. Commit the assigned Workshop ID in this repository.
+
+The manifest includes the Workshop tag `v5`. Once the item has a Workshop ID, use `make workshop-tags MOD=@FOLDER@` to preview the live tag change, then add `APPLY=1` to apply it without re-uploading the mod.

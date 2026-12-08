@@ -36,13 +36,14 @@ To bring an existing mod into a fresh tooling checkout, clone it under `mods/`. 
 | `make smoke MOD=DomeKeeper-Tethered SMOKE=rejoin` | Run a packaged game test. The default is `local`. Each mod supplies its own scenarios. |
 | `make online MOD=DomeKeeper-Tethered` | Build a ZIP to share and launch the installed game through Steam. |
 | `make prepare MOD=DomeKeeper-Tethered` | Stage the ZIP, preview and upload VDF in the mod's `dist/workshop/`. |
+| `make workshop-tags MOD=DomeKeeper-Tethered` | Preview adding the manifest tags to the existing Workshop item. |
 | `make publish MOD=DomeKeeper-Tethered STEAM_LOGIN=your_login` | Upload the selected listing with SteamCMD. Set `CHANGE_NOTE` for a custom release note. |
 
 When changing the shared tools, run `python3 -m unittest discover -s tests` at the tooling root to check template creation and multi-mod packaging, sync and Workshop staging.
 
 ## Develop a new mod
 
-`make template MOD=DomeKeeper-newmod` creates `mods/DomeKeeper-newmod/` with the loader ID `DomeKeeper-newmod`. Use `NAMESPACE=YourName` to set the author namespace at creation. Edit the manifest to set the author, project URL and version before releasing.
+`make template MOD=DomeKeeper-newmod` creates `mods/DomeKeeper-newmod/` with the loader ID `DomeKeeper-newmod`. Use `NAMESPACE=YourName` to set the author namespace at creation. Edit the manifest to set the author, project URL and version before releasing. New manifests include the Workshop tag `v5` by default.
 
 ```text
 mods/DomeKeeper-newmod/
@@ -67,3 +68,15 @@ An optional `tests/preview.gd` is loaded as an autoload for interactive previews
 Mod-specific arguments live in `tests/smoke_options.py`: use `add_arguments(parser)` to register flags and `game_arguments(parser, args)` to validate and translate them into game arguments. With Make, pass flags through `MOD_ARGS='--example value'` or use a mod-supported environment assignment after `--`, such as `make preview MOD=YourMod -- EXAMPLE=value`. GNU Make exports command-line assignments automatically; the mod decides what to read. When running `tools/smoke.py` directly, pass mod flags normally. ModTools does not maintain a list of mod-specific flags or environment names.
 
 Replace the 512 × 512 Workshop preview and edit the title, description and visibility in `workshop/item.vdf`. New templates start with a private listing and item ID 0. Inspect `make prepare` output before using `make publish`. Install SteamCMD or set `STEAMCMD` to its executable and enter credentials at its prompt. Commit the item ID saved to the mod's VDF after the first upload so later releases update the same item.
+
+
+### Workshop tags without re-uploading
+
+Put the desired regular tags in `extra.godot.tags` in the mod's `src/manifest.json`, for example `"tags": ["v5"]`. Start the desktop Steam client, sign in as the Workshop item owner, and use the Steam-enabled Dome Keeper editor installed by `make setup`.
+
+```sh
+make workshop-tags MOD=DomeKeeper-Tethered
+make workshop-tags MOD=DomeKeeper-DomeWeaponIDs
+```
+
+These commands only fetch and show the live and proposed tags. To submit a tag-only update after checking the dry run, repeat the relevant command with `APPLY=1`. The command reads the existing item ID from `workshop/item.vdf`, requires the signed-in account to own it, and preserves existing tags. It does not create a listing, upload content or a preview image, or change visibility. A private item stays private. If Steam reports an uncertain result, run the dry run again before retrying.

@@ -9,9 +9,9 @@ endif
 
 COUNT ?= 2
 SMOKE ?= local
-export MOD GAME_PROJECT GAME_PCK COUNT SMOKE MOD_ARGS STEAM_LOGIN CHANGE_NOTE NAMESPACE
+export MOD GAME_PROJECT GAME_PCK COUNT SMOKE MOD_ARGS STEAM_LOGIN CHANGE_NOTE NAMESPACE APPLY
 
-.PHONY: help setup template test package sync preview online smoke prepare publish
+.PHONY: help setup template test package sync preview online smoke prepare publish workshop-tags
 
 help:
 	@echo Select a checkout with MOD=DomeKeeper-Tethered. A sole mod is selected automatically.
@@ -24,6 +24,7 @@ help:
 	@echo make online   - Launch the selected mod through Steam
 	@echo make smoke    - Run the selected game test with SMOKE=local or another scenario
 	@echo make prepare  - Assemble the Steam Workshop upload locally
+	@echo make workshop-tags - Preview manifest tags on an existing Steam item; APPLY=1 submits tags only
 	@echo make publish  - Upload with STEAM_LOGIN and optional CHANGE_NOTE
 
 setup:
@@ -50,3 +51,10 @@ smoke: package
 
 prepare publish:
 	$(PYTHON) "$(TOOLS)/release.py" $@
+
+workshop-tags:
+ifeq ($(APPLY),1)
+	$(PYTHON) "$(TOOLS)/workshop_tags.py" --apply
+else
+	$(PYTHON) "$(TOOLS)/workshop_tags.py"
+endif

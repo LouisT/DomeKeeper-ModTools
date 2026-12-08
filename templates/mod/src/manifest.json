@@ -9,6 +9,7 @@
         "godot": {
             "authors": ["@NAMESPACE@"],
             "compatible_mod_loader_version": ["7.0.1"],
+            "tags": ["v5"],
             "compatible_game_version": ["5.0.9"]
         }
     }
