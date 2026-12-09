@@ -128,6 +128,10 @@ def main():
             autoload = ("ModSmoke", probes[args.test])
         if autoload:
             shutil.copy2(autoload[1], temp / "probe.gd")
+            # Keep optional fixture support next to the staged probe for relative script inheritance.
+            support = tests / "smoke_support.gd"
+            if support.is_file():
+                shutil.copy2(support, temp / support.name)
         # Restore the user's exact override file or remove it on exit if this run created it
         override = project / "override.cfg"
         previous = override.read_bytes() if override.exists() else None
