@@ -1,4 +1,5 @@
 .DEFAULT_GOAL := help
+# Resolve the shared scripts relative to this Makefile even when a mod includes it
 TOOLS := $(dir $(lastword $(MAKEFILE_LIST)))tools
 
 ifeq ($(OS),Windows_NT)
@@ -20,11 +21,11 @@ help:
 	@echo make test     - Run standalone tests for the selected mod
 	@echo make package  - Build the versioned ZIP in the selected dist/ folder
 	@echo make sync     - Copy mod sources into GAME_PROJECT
-	@echo make preview  - Play a local split-screen Relic Hunt with COUNT=2, 3, or 4
+	@echo make preview  - Play Relic Hunt solo with COUNT=1 or split-screen with COUNT=2, 3, or 4
 	@echo make online   - Launch the selected mod through Steam
 	@echo make smoke    - Run the selected game test with SMOKE=local or another scenario
 	@echo make prepare  - Assemble the Steam Workshop upload locally
-	@echo make workshop-tags - Preview manifest tags on an existing Steam item; APPLY=1 submits tags only
+	@echo make workshop-tags - Preview manifest tags on an existing Steam item or use APPLY=1 to submit tags only
 	@echo make publish  - Upload with STEAM_LOGIN and optional CHANGE_NOTE
 
 setup:

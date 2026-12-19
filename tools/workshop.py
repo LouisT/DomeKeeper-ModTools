@@ -10,6 +10,7 @@ from mod import MOD_ROOT, VERSION, package
 LISTING = MOD_ROOT / "workshop/item.vdf"
 OUTPUT = MOD_ROOT / "dist/workshop"
 UPLOAD = OUTPUT / "item.vdf"
+# Capture the field prefix and closing quote separately so an ID change preserves spacing
 ITEM_ID = re.compile(r'^([ \t]*"publishedfileid"[ \t]+")([0-9]+)(")', re.I | re.M)
 
 
@@ -25,6 +26,7 @@ def item_id(vdf):
 def read_listing():
     listing = LISTING.read_text(encoding="utf-8")
     if not re.search(r'^\s*"publishedfileid"\s', listing, re.I | re.M):
+        # Insert a new-item ID just inside the first Workshop item block
         listing = re.sub(r'^(\s*"workshopitem"\s*\{)', r'\1\n    "publishedfileid" "0"',
                          listing, count=1, flags=re.I)
     return listing
@@ -41,8 +43,7 @@ def remember_id():
             if saved != "0":
                 raise ValueError(f"Workshop IDs disagree: {LISTING} has {saved}, {UPLOAD} has {assigned}.")
             pending = LISTING.with_suffix(".vdf.tmp")
-            # Replace just the digits
-            # while preserving the VDF formatting and commit the file by rename
+            # Replace only the ID digits and commit the formatted listing by rename
             pending.write_text(ITEM_ID.sub(lambda m: m[1] + assigned + m[3], listing), encoding="utf-8")
             pending.replace(LISTING)
             return assigned

@@ -9,6 +9,7 @@ class TagUpdate extends RefCounted:
 	var _tree: SceneTree
 	var _steam: Object
 
+	# Use the supplied scene tree for timers and the Steam binding for Workshop calls
 	func _init(tree: SceneTree, steam: Object) -> void:
 		_tree = tree
 		_steam = steam
@@ -27,10 +28,12 @@ class TagUpdate extends RefCounted:
 		var handle: int = _steam.createQueryUGCDetailsRequest([id])
 		if handle == -1 or handle == 0:
 			return {"error": "Steam could not start the Workshop item query"}
+		# Require fresh metadata before merging tags so an older list cannot overwrite recent edits
 		if not _steam.setAllowCachedResponse(handle, 0):
 			_steam.releaseQueryUGCRequest(handle)
 			return {"error": "Steam could not request fresh Workshop metadata"}
 		var state := {}
+		# Ignore callbacks for other queries sharing the same Steam signal
 		var callback := func(query: int, result: int, count: int, _total: int, cached: bool, _cursor: String):
 			if query == handle:
 				state.merge({"result": result, "count": count, "cached": cached})
@@ -39,6 +42,7 @@ class TagUpdate extends RefCounted:
 		var ok := await _wait(state)
 		_steam.ugc_query_completed.disconnect(callback)
 		var response := {"error": "Steam did not return one fresh Workshop item (result %s)" % str(state.get("result", "timeout"))}
+		# Read details only for a single fresh result and release the handle on every outcome
 		if ok and state["count"] == 1 and not state["cached"]:
 			response = _read_one(handle, id)
 		_steam.releaseQueryUGCRequest(handle)
@@ -47,12 +51,14 @@ class TagUpdate extends RefCounted:
 	# Fail closed if the result cannot identify the published item and its owner
 	func _read_one(handle: int, id: int) -> Dictionary:
 		var info: Dictionary = _steam.getQueryUGCResult(handle, 0)
+		# Verify the item, game and result status before checking the signed-in account
 		if info.get("file_id") != id or info.get("consumer_app_id") != APP_ID or info.get("result", STEAM_OK) != STEAM_OK:
 			return {"error": "Steam returned a different item, another app, or a failed result"}
 		if info.get("steam_id_owner") != _steam.getSteamID():
 			return {"error": "The signed-in Steam account does not own this Workshop item"}
 		var tags: Array[String] = []
 		var count: int = _steam.getQueryUGCNumTags(handle, 0)
+		# Reject a zero count that contradicts the raw tag list
 		if count < 0 or (count == 0 and not String(info.get("tags", "")).is_empty()):
 			return {"error": "Steam did not return the existing tags; refusing to replace them"}
 		for index in range(count):
@@ -68,6 +74,7 @@ class TagUpdate extends RefCounted:
 		var seen := {}
 		for tag: String in existing:
 			seen[tag.to_lower()] = true
+		# Compare names case-insensitively and keep the first spelling of each new tag
 		for tag: String in requested:
 			if not seen.has(tag.to_lower()):
 				combined.append(tag)
@@ -91,10 +98,12 @@ class TagUpdate extends RefCounted:
 			return true
 
 		var handle: int = _steam.startItemUpdate(APP_ID, id)
+		# Stop before submission if the update handle or tag assignment failed
 		if handle == -1 or handle == 0 or not _steam.setItemTags(handle, updated):
 			printerr("Steam rejected the tag-only update before submission")
 			return false
 		var state := {}
+		# Capture the result and agreement flag only for the requested item
 		var callback := func(result: int, agreement: bool, item: int):
 			if item == id:
 				state.merge({"result": result, "agreement": agreement})
@@ -105,11 +114,13 @@ class TagUpdate extends RefCounted:
 		if not ok or state.get("agreement", false):
 			printerr("Steam did not confirm the update (result %s). Check any Workshop agreement and run a dry run before retrying." % str(state.get("result", "timeout")))
 			return false
+		# Allow time for the Workshop to reflect a successful update before failing verification
 		for attempt in range(3):
 			var after := await read_tags(id)
 			if after.has("tags"):
 				var observed: Array = after["tags"].duplicate()
 				var expected := updated.duplicate()
+				# Compare sorted copies so Steam can reorder tags without changing the result
 				observed.sort()
 				expected.sort()
 				if observed == expected:

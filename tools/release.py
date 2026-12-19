@@ -9,6 +9,7 @@ import sys
 
 from workshop import OUTPUT, UPLOAD, prepare, remember_id
 
+# Match a success message that explicitly confirms publication, upload or update
 SUCCESS = re.compile(rb"\bsuccess[.!][^\r\n]*(?:published|uploaded|updated)", re.I)
 
 
@@ -35,6 +36,7 @@ def publish(steamcmd, login):
             while chunk := steam.stdout.read1(8192):
                 sys.stdout.buffer.write(chunk)
                 sys.stdout.buffer.flush()
+                # Keep the previous chunk's tail so a confirmation can span two reads
                 text = tail + chunk
                 confirmed = confirmed or bool(SUCCESS.search(text))
                 tail = text[-512:]
@@ -68,6 +70,7 @@ def main():
             parser.error("publish requires a Steam login argument or STEAM_LOGIN")
         steamcmd = find_steamcmd()
     OUTPUT.mkdir(parents=True, exist_ok=True)
+    # Reserve the staging directory for the entire prepare and publish sequence
     lock = OUTPUT / ".release-lock"
     try:
         lock.mkdir(mode=0o700)

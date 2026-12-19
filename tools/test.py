@@ -17,6 +17,7 @@ def main():
         probe = GAME_MOD / "tests/core.gd"
         shutil.copytree(MOD_ROOT / "tests", project / probe.parent)
         (project / "project.godot").write_text("config_version=5\n")
+        # Run the probe by its Godot resource path and propagate its exit status
         return subprocess.run([editor_command(), "--headless", "--log-file", project / "test.log",
                                "--path", project, "--script", f"res://{probe.as_posix()}"]).returncode
 

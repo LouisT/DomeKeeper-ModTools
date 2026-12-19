@@ -19,6 +19,7 @@ APP_ID = 1637320
 def tag_request(apply):
     listing = read_listing()
     published_id = item_id(listing)
+    # Require exactly one app ID entry matching Dome Keeper
     if re.findall(r'^\s*"appid"\s+"([0-9]+)"', listing, re.I | re.M) != [str(APP_ID)]:
         raise ValueError("Expected the Dome Keeper app ID in workshop/item.vdf.")
     if not 0 < int(published_id) < 2**63:
@@ -26,6 +27,7 @@ def tag_request(apply):
     tags = MANIFEST.get("extra", {}).get("godot", {}).get("tags")
     if not isinstance(tags, list) or not tags:
         raise ValueError("Add the desired regular tags to extra.godot.tags in src/manifest.json.")
+    # Check each tag for delimiters, whitespace and the encoded byte limit before submission
     if any(not isinstance(tag, str) or not tag or tag != tag.strip() or "," in tag
            or len(tag.encode("utf-8")) > 255 or not tag.isprintable() for tag in tags):
         raise ValueError("Workshop tags must be nonempty, printable, comma-free, and at most 255 bytes.")

@@ -29,6 +29,7 @@ def steam_roots():
             pass
         roots.append(Path(os.environ.get("ProgramFiles(x86)", r"C:\Program Files (x86)")) / "Steam")
         return roots
+    # Check the Linux data directory, legacy Steam path and Flatpak installation
     return [Path(os.environ.get("XDG_DATA_HOME") or home / ".local/share") / "Steam",
             home / ".steam/steam", home / ".var/app/com.valvesoftware.Steam/data/Steam"]
 
@@ -40,8 +41,10 @@ def steam_libraries():
         libraries.append(root)
         index = root / "steamapps/libraryfolders.vdf"
         if index.is_file():
+            # Read quoted library paths and decode escaped quotes and backslashes in the Steam index
             for path in re.findall(r'^\s*"path"\s+"((?:\\.|[^"\\])*)"', index.read_text(encoding="utf-8-sig"), re.M):
                 libraries.append(Path(re.sub(r'\\(["\\])', r'\1', path)))
+    # Remove duplicate libraries while preserving discovery order
     return list(dict.fromkeys(libraries))
 
 
@@ -55,6 +58,7 @@ def game_pack():
         raise ValueError(f"GAME_PCK must point to the installed game's .pck file: {path}")
     for library in steam_libraries():
         game = library / "steamapps/common/Dome Keeper"
+        # Check both loose game files and the resource directory inside a macOS app
         for folder in [game, game / "Contents/Resources", *game.glob("*.app/Contents/Resources")]:
             if folder.is_dir():
                 for path in folder.iterdir():
@@ -89,9 +93,11 @@ def prepare_project(destination):
     if imported_project(project):
         print(f"Using imported Dome Keeper project: {project}")
         return
+    # Import an existing recovery in place so local edits survive setup
     if (project / "project.godot").is_file():
         import_project(project)
     else:
+        # Refuse to stage a new recovery over unrelated files
         if project.exists() and (not project.is_dir() or any(project.iterdir())):
             raise ValueError(f"Refusing to overwrite {project}. Set GAME_PROJECT to an empty directory or a recovery.")
         pack = game_pack()

@@ -18,6 +18,7 @@ if not all(re.fullmatch(r"[A-Za-z0-9_]+", MANIFEST[field]) for field in ("namesp
     raise ValueError("The manifest namespace and name must be valid Mod Loader identifiers.")
 MOD_ID = f"{MANIFEST['namespace']}-{MANIFEST['name']}"
 VERSION = MANIFEST["version_number"]
+# Require a three-part version with an optional suffix before using it in the ZIP name
 if not re.fullmatch(r"[0-9]+\.[0-9]+\.[0-9]+(?:[-+][A-Za-z0-9.+-]+)?", VERSION):
     raise ValueError("Invalid release version in src/manifest.json.")
 GAME_MOD = Path("mods-unpacked") / MOD_ID
@@ -27,9 +28,11 @@ GAME_MOD = Path("mods-unpacked") / MOD_ID
 def mod_files():
     files = []
     for directory, folders, names in os.walk(SOURCE):
+        # Prune hidden directories and Python caches before the walk descends into them
         folders[:] = [name for name in folders if not name.startswith(".") and name != "__pycache__"]
         for name in names:
             path = Path(directory) / name
+            # Exclude generated files and symlinks from both the archive and the unpacked copy
             if path.is_file() and not (name.startswith(".") or name.endswith((".gd.uid", ".pyc")) or path.is_symlink()):
                 files.append(path)
     return sorted(files)

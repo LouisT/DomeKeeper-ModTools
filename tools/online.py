@@ -34,6 +34,7 @@ def enable_mod(profile):
     if not profile.is_file():
         return
     settings = json.loads(profile.read_text(encoding="utf-8"))
+    # Only adjust the current profile's entry for the selected mod
     mods = settings["profiles"][settings["current_profile"]]["mod_list"]
     if MOD_ID not in mods or mods[MOD_ID]["is_active"]:
         return
@@ -55,6 +56,7 @@ def main():
     command = [steam, "-applaunch", "1637320", "--enable-mods", "--log-info", f"--mods-path={archive.parent}"]
     process = subprocess.Popen(command, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
                                stderr=subprocess.DEVNULL, start_new_session=os.name != "nt")
+    # Catch immediate launch failures without waiting for a running Steam client to exit
     try:
         if process.wait(timeout=1):
             raise OSError("Steam rejected the launch request")

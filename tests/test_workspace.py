@@ -103,24 +103,41 @@ class WorkspaceTests(unittest.TestCase):
         self.assertEqual((unpacked / "OtherAuthor-second/content.txt").read_text(), "second mod asset")
 
 
+    # Check mod argument forwarding, preview player limits and the default roster size
     def test_preview_and_smoke_forward_mod_arguments_without_tooling_knowing_their_names(self):
         self.make("template", "MOD=DomeKeeper-options")
         options = self.mods / "DomeKeeper-options/tests/smoke_options.py"
+        # Use a temporary mod hook to report parsed arguments before the game starts
         options.write_text(r"""import os
 
+# Register a flag known only to this fixture
 def add_arguments(parser):
     parser.add_argument("--caption")
 
+# Report both Make variables and parsed flags without starting an editor
 def game_arguments(parser, args):
     note = os.environ.get("FIXTURE_NOTE", "")
     parser.exit(0, f"probe: {args.test} | {args.players} | {note} | {args.caption}\n")
 """)
+        # Pass spaces through both Make variables and quoted mod arguments
         preview = self.make("preview", "MOD=DomeKeeper-options", "COUNT=3", "--",
                             "FIXTURE_NOTE=custom value", "MOD_ARGS=--caption 'two words'")
         self.assertIn("probe: preview | 3 | custom value | two words", preview)
+        # Verify the solo override and the default two-player preview independently
+        solo = self.make("preview", "MOD=DomeKeeper-options", "COUNT=1", "MOD_ARGS=--keepers assessor")
+        self.assertIn("probe: preview | 1 |", solo)
+        self.assertIn("probe: preview | 2 |", self.make("preview", "MOD=DomeKeeper-options"))
+        # Reject counts just outside the local preview range
+        for count in (0, 5):
+            with self.subTest(count=count):
+                self.make("preview", "MOD=DomeKeeper-options", f"COUNT={count}", success=False)
+        # Reject mismatched solo rosters and one-player counts on automated smoke runs
+        self.make("preview", "MOD=DomeKeeper-options", "COUNT=1", "MOD_ARGS=--keepers engineer assessor", success=False)
+        self.make("smoke", "MOD=DomeKeeper-options", "MOD_ARGS=--players 1", success=False)
         smoke = self.make("smoke", "MOD=DomeKeeper-options", "--",
                           "FIXTURE_NOTE=another value", "MOD_ARGS=--caption 'local run'")
         self.assertIn("probe: local | 2 | another value | local run", smoke)
+        # Surface malformed quoting as a launcher argument error
         invalid = self.make("preview", "MOD=DomeKeeper-options",
                             "MOD_ARGS=--caption 'unclosed", success=False)
         self.assertIn("invalid MOD_ARGS", invalid)

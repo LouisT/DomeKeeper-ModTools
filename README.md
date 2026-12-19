@@ -32,7 +32,7 @@ To bring an existing mod into a fresh tooling checkout, clone it under `mods/`. 
 | `make test MOD=DomeKeeper-Tethered` | Run the mod's `tests/core.gd` in a disposable Godot project. |
 | `make package MOD=DomeKeeper-Tethered` | Write the versioned ZIP in the mod's `dist/` directory. |
 | `make sync MOD=DomeKeeper-Tethered` | Copy the selected mod's source to `GAME_PROJECT/mods-unpacked/<namespace>-<name>/`. |
-| `make preview MOD=DomeKeeper-Tethered COUNT=2` | Launch a local split-screen Relic Hunt. Choose 2, 3 or 4 keepers. |
+| `make preview MOD=DomeKeeper-DomeWeaponIDs COUNT=1` | Launch a solo Relic Hunt. Use 2, 3 or 4 for split-screen. The default is 2. |
 | `make smoke MOD=DomeKeeper-Tethered SMOKE=rejoin` | Run a packaged game test. The default is `local`. Each mod supplies its own scenarios. |
 | `make online MOD=DomeKeeper-Tethered` | Build a ZIP to share and launch the installed game through Steam. |
 | `make prepare MOD=DomeKeeper-Tethered` | Stage the ZIP, preview and upload VDF in the mod's `dist/workshop/`. |

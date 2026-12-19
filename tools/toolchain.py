@@ -56,6 +56,7 @@ def editor_command():
 def digest(path):
     checksum = hashlib.sha256()
     with path.open("rb") as source:
+        # Read one megabyte at a time until the file returns an empty chunk
         for chunk in iter(lambda: source.read(1024 * 1024), b""):
             checksum.update(chunk)
     return checksum.hexdigest()
@@ -77,6 +78,7 @@ def stable_releases(repo):
     while True:
         releases = release_json(f"{url}?per_page=100&page={page}")
         for release in releases:
+            # Skip drafts, prereleases and the latest release already yielded above
             if not release["draft"] and not release["prerelease"] and release["id"] != latest["id"]:
                 yield release
         if len(releases) < 100:
@@ -93,6 +95,7 @@ def latest_asset(system, tool):
         for asset in release["assets"]:
             if asset["name"] == filename and asset["state"] == "uploaded":
                 checksum = asset.get("digest") or ""
+                # Require the complete 64-digit hexadecimal digest before choosing an archive
                 if not re.fullmatch(r"sha256:[0-9a-f]{64}", checksum):
                     raise ValueError(f"No SHA-256 for {repo} {tag} archive {filename}")
                 return tag, asset["browser_download_url"], checksum.removeprefix("sha256:")
@@ -141,6 +144,7 @@ def install(system, tool):
         marker = target / ".release"
         identity = f"{tag}\n{expected}\n"
         installed = binary.is_file() and os.access(binary, os.X_OK)
+        # Reuse the binary only when it is executable and both its release tag and checksum match
         if installed and marker.is_file() and marker.read_text(encoding="utf-8") == identity:
             print(f"{tool} {tag} is current for {system}")
             return binary
@@ -160,8 +164,10 @@ def install(system, tool):
             if not candidate.is_file():
                 raise ValueError(f"{url} is missing {executable}")
             if system == "Linux":
+                # Restore the executable bits lost during ZIP extraction without changing other permissions
                 candidate.chmod(candidate.stat().st_mode | 0o111)
             (extracted / marker.name).write_text(identity, encoding="utf-8")
+            # Keep the old installation available for rollback until the replacement rename succeeds
             previous = temp / "previous"
             if target.exists():
                 target.rename(previous)
@@ -177,6 +183,7 @@ def install(system, tool):
 # Check both tools against their latest stable releases for this machine
 def setup():
     system, machine = platform.system(), platform.machine().lower()
+    # Permit both Mac architectures and require a supported x86 build on other platforms
     if system not in ASSETS or (system != "Darwin" and machine not in {"amd64", "x86_64"}):
         raise ValueError(f"No supported toolchain for {system} {machine}. Use macOS or x86-64 Windows/Linux.")
     for tool in ASSETS[system]:

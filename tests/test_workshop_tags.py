@@ -10,6 +10,7 @@ ROOT = Path(__file__).resolve().parents[1]
 
 
 class WorkshopTagTests(unittest.TestCase):
+    # Run the tag update checks in a disposable Godot project with a fake Steam client
     @unittest.skipUnless(shutil.which("godot"), "stock Godot is not installed")
     def test_mock_never_submits_during_preview_or_failed_validation(self):
         with tempfile.TemporaryDirectory() as work:

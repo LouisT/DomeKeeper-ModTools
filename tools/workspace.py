@@ -17,18 +17,22 @@ def recovery_path(path):
     return project
 
 
+# Resolve a single mod folder and reject paths that escape the mods directory
 def mod_directory(name):
     if not re.fullmatch(r"[A-Za-z0-9_][A-Za-z0-9_.-]*", name):
         raise SystemExit("MOD must be a folder name under mods/, for example MOD=DomeKeeper-newmod.")
     path = MODS / name
+    # Check the resolved parent too because an existing folder may be a symlink
     if path.resolve().parent != MODS:
         raise SystemExit(f"Expected {path} to be inside mods/.")
     return path
 
 
+# Select the requested mod or infer it when exactly one checkout has a manifest
 def selected_mod():
     name = os.environ.get("MOD")
     if not name:
+        # Ignore hidden staging folders and incomplete checkouts
         available = sorted(mod.name for mod in MODS.glob("*") if not mod.name.startswith(".")
                            and (mod / "src/manifest.json").is_file())
         if len(available) != 1:

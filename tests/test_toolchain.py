@@ -28,6 +28,7 @@ def published_editor(tag, corrupt=False):
         zipped.writestr("linux/godot.linux.editor.x86_64", tag.encode())
     data = payload.getvalue()
     asset = (tag, "https://example.org/editor.zip", hashlib.sha256(data).hexdigest())
+    # Keep the advertised digest unchanged when simulating a corrupt download
     with patch.object(toolchain, "latest_asset", return_value=asset) as lookup, patch.object(
         toolchain, "urlopen", return_value=io.BytesIO(b"corrupt" if corrupt else data)
     ) as download:
@@ -42,6 +43,7 @@ class ToolchainTests(unittest.TestCase):
         editor = release("new-editor", [name for name, _ in platforms.values()])
         gdre = release("v9.8.7", [f"GDRE_tools-v9.8.7-{os}.zip" for _, os in platforms.values()])
         for system, (name, suffix) in platforms.items():
+            # Check each platform's editor and recovery archive against independent release metadata
             for tool, metadata, archive in (("editor", editor, name), ("gdre", gdre, f"GDRE_tools-v9.8.7-{suffix}.zip")):
                 with self.subTest(system=system, tool=tool), patch.object(toolchain, "release_json", return_value=metadata):
                     tag, url, checksum = toolchain.latest_asset(system, tool)

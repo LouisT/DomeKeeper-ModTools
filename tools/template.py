@@ -10,12 +10,15 @@ from tempfile import TemporaryDirectory
 from workspace import MODS, WORKSPACE, mod_directory
 
 
+# Create an independent mod repository from the starter files and the requested loader ID
 def main():
     folder = os.environ.get("MOD", "")
     destination = mod_directory(folder)
+    # Use the first hyphen to split the namespace and normalize later hyphens in the mod name
     prefix, separator, suffix = folder.partition("-")
     namespace = os.environ.get("NAMESPACE") or (prefix if separator else "DomeKeeper")
     name = (suffix if separator else folder).replace("-", "_")
+    # Validate both parts of the loader ID before creating any files
     if not all(re.fullmatch(r"[A-Za-z0-9_]{3,}", part) for part in (namespace, name)):
         sys.exit("Use MOD=<namespace>-<name> or MOD=<name>. Mod Loader IDs require at least three "
                  "letters, digits or underscores per component. NAMESPACE can override the prefix.")
@@ -23,6 +26,7 @@ def main():
     MODS.mkdir(exist_ok=True)
     if destination.exists() or destination.is_symlink():
         sys.exit(f"Mod folder already exists: {destination}")
+    # Stage the files and Git metadata beside the destination so one rename exposes the finished mod
     with TemporaryDirectory(prefix=".template-", dir=MODS) as work:
         staged = Path(work) / folder
         shutil.copytree(WORKSPACE / "templates/mod", staged)
